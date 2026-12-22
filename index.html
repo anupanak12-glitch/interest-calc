@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คำนวณดอกเบี้ย (วันที่เริ่มต้น + จำนวน + ภาษี)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: #f4f6f9;
+      color: #0f172a;
+      margin: 0;
+      padding: 24px 14px;
+    }
+    .box {
+      max-width: 860px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 14px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+    h2 { margin: 0 0 6px; font-size: 22px; }
+    .note { color: #475569; font-size: 13px; margin-bottom: 18px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 15px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+    }
+    .tax-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .tax-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      margin: 0;
+    }
+    .tax-check input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+    .tax-rate-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .tax-rate-wrap input {
+      width: 90px;
+      padding: 7px 10px;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 11px 18px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-primary { background: #2563eb; color: #fff; flex: 1; min-width: 180px; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e2e8f0; color: #0f172a; }
+    .summary {
+      margin-top: 18px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 14px 16px;
+      border-radius: 10px;
+      line-height: 1.8;
+      font-size: 15px;
+    }
+    .end-date-badge {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 4px 10px;
+      background: #dbeafe;
+      color: #1e40af;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .error {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+    .table-wrap {
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      min-width: 660px;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: right;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+    }
+    .muted { color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>คำนวณดอกเบี้ย (วัน / เดือน / ปี)</h2>
+    <div class="note">ป้อนวันที่เริ่มต้นและจำนวนระยะเวลา ระบบจะคำนวณวันที่สิ้นสุดให้พร้อมดอกเบี้ย (ฐาน 365 วัน/ปี) และตัวเลือกหักภาษี</div>
+
+    <div class="grid">
+      <div>
+        <label for="amount">จำนวนเงิน (บาท)</label>
+        <input id="amount" type="number" step="any" min="0" placeholder="เช่น 100000" />
+      </div>
+      <div>
+        <label for="rate">ดอกเบี้ย (% ต่อปี)</label>
+        <input id="rate" type="number" step="any" min="0" placeholder="เช่น 2.5" />
+      </div>
+      <div>
+        <label for="mode">หน่วยระยะเวลา</label>
+        <select id="mode" onchange="syncUnitLabel()">
+          <option value="day">วัน</option>
+          <option value="month">เดือน</option>
+          <option value="year">ปี</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div>
+        <label for="startDate">วันที่เริ่มต้น</label>
+        <input id="startDate" type="date" />
+      </div>
+      <div>
+        <label id="durationLabel" for="duration">จำนวน (วัน)</label>
+        <input id="duration" type="number" min="1" step="1" placeholder="เช่น 30" />
+      </div>
+    </div>
+
+    <div class="tax-box">
+      <label class="tax-check" for="applyTax">
+        <input id="applyTax" type="checkbox" onchange="toggleTaxInput()" />
+        คิดแบบหักภาษี
+      </label>
+      <div class="tax-rate-wrap" id="taxRateWrap" style="opacity:0.5;">
+        <span>อัตราภาษี</span>
+        <input id="taxRate" type="number" step="any" min="0" max="100" value="15" disabled />
+        <span>%</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" type="button" onclick="calculate()">คำนวณ</button>
+      <button class="btn-secondary" type="button" onclick="resetForm()">ล้างค่า</button>
+    </div>
+
+    <div class="summary" id="summary">กรอกข้อมูลแล้วกด “คำนวณ”</div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr id="theadRow">
+            <th>งวด/ช่วงวันที่</th>
+            <th>จำนวนวัน</th>
+            <th>ดอกเบี้ยก่อนภาษี</th>
+            <th>ภาษี</th>
+            <th>ดอกเบี้ยสุทธิ</th>
+            <th>ยอดรวมสะสมสุทธิ</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+    function syncUnitLabel() {
+      const mode = document.getElementById('mode').value;
+      const label = document.getElementById('durationLabel');
+      const input = document.getElementById('duration');
+
+      if (mode === 'month') {
+        label.textContent = 'จำนวน (เดือน)';
+        input.placeholder = 'เช่น 12';
+      } else if (mode === 'year') {
+        label.textContent = 'จำนวน (ปี)';
+        input.placeholder = 'เช่น 3';
+      } else {
+        label.textContent = 'จำนวน (วัน)';
+        input.placeholder = 'เช่น 30';
+      }
+    }
+
+    function toggleTaxInput() {
+      const checked = document.getElementById('applyTax').checked;
+      const taxInput = document.getElementById('taxRate');
+      const wrap = document.getElementById('taxRateWrap');
+      taxInput.disabled = !checked;
+      wrap.style.opacity = checked ? '1' : '0.5';
+    }
+
+    function formatTHB(num) {
+      return num.toLocaleString('th-TH', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function parseLocalDate(str) {
+      if (!str) return null;
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDateTH(date) {
+      return date.toLocaleDateString('th-TH', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+
+    function diffDays(a, b) {
+      return Math.round((b - a) / MS_PER_DAY);
+    }
+
+    function calculateEndDate(start, duration, mode) {
+      if (mode === 'month') {
+        return new Date(start.getFullYear(), start.getMonth() + duration, start.getDate());
+      } else if (mode === 'year') {
+        return new Date(start.getFullYear() + duration, start.getMonth(), start.getDate());
+      } else {
+        return new Date(start.getFullYear(), start.getMonth(), start.getDate() + duration);
+      }
+    }
+
+    function buildPeriods(start, end, mode) {
+      const periods = [];
+      let cursor = new Date(start.getTime());
+
+      if (mode === 'day') {
+        while (cursor < end) {
+          const next = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+          periods.push({ label: formatDateTH(cursor), days: 1 });
+          cursor = next;
+        }
+        return periods;
+      }
+
+      let index = 1;
+      while (cursor < end) {
+        let next;
+        if (mode === 'month') {
+          next = new Date(cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate());
+        } else {
+          next = new Date(cursor.getFullYear() + 1, cursor.getMonth(), cursor.getDate());
+        }
+        if (next > end) next = new Date(end.getTime());
+
+        const days = diffDays(cursor, next);
+        const endDisplay = new Date(next.getFullYear(), next.getMonth(), next.getDate() - 1);
+        const unitLabel = mode === 'month' ? 'เดือนที่' : 'ปีที่';
+
+        periods.push({
+          label: `${unitLabel} ${index} (${formatDateTH(cursor)} - ${formatDateTH(endDisplay)})`,
+          days
+        });
+        cursor = next;
+        index++;
+      }
+      return periods;
+    }
+
+    function calculate() {
+      const amount = parseFloat(document.getElementById('amount').value);
+      const ratePct = parseFloat(document.getElementById('rate').value);
+      const mode = document.getElementById('mode').value;
+      const start = parseLocalDate(document.getElementById('startDate').value);
+      const duration = parseInt(document.getElementById('duration').value, 10);
+
+      const applyTax = document.getElementById('applyTax').checked;
+      const taxRatePct = applyTax ? parseFloat(document.getElementById('taxRate').value) : 0;
+
+      const summaryEl = document.getElementById('summary');
+      const tbodyEl = document.getElementById('tbody');
+
+      if (isNaN(amount) || isNaN(ratePct) || amount <= 0) {
+        summaryEl.className = 'summary error';
+        summaryEl.textContent = 'กรุณากรอกจำนวนเงินและอัตราดอกเบี้ยให้ถูกต้อง';
+        tbodyEl.innerHTML = '';
+        return;
+      }
+
+      if (!start) {
+        summaryEl.className = 'summary error';
+        summaryEl.textContent = 'กรุณาเลือกวันที่เริ่มต้น';
+        tbodyEl.innerHTML = '';
+        return;
+      }
+
+      if (isNaN(duration) || duration <= 0) {
+        summaryEl.className = 'summary error';
+        summaryEl.textContent = 'กรุณากรอกจำนวนระยะเวลาที่มากกว่า 0';
+        tbodyEl.innerHTML = '';
+        return;
+      }
+
+      if (applyTax && (isNaN(taxRatePct) || taxRatePct < 0 || taxRatePct > 100)) {
+        summaryEl.className = 'summary error';
+        summaryEl.textContent = 'กรุณากรอกอัตราภาษีระหว่าง 0 ถึง 100%';
+        tbodyEl.innerHTML = '';
+        return;
+      }
+
+      const end = calculateEndDate(start, duration, mode);
+      const totalDays = diffDays(start, end);
+      const dailyGross = amount * (ratePct / 100) / 365;
+      const totalGross = dailyGross * totalDays;
+      const totalTax = totalGross * (taxRatePct / 100);
+      const totalNet = totalGross - totalTax;
+      const finalTotal = amount + totalNet;
+
+      const unitName = mode === 'month' ? 'เดือน' : mode === 'year' ? 'ปี' : 'วัน';
+      const taxLine = applyTax
+        ? ` | ภาษี (${taxRatePct}%): <strong>-${formatTHB(totalTax)} บาท</strong>`
+        : ' | <span class="muted">ไม่หักภาษี</span>';
+
+      summaryEl.className = 'summary';
+      summaryEl.innerHTML =
+        `<div class="end-date-badge">วันที่สิ้นสุด: ${formatDateTH(end)} (รวม ${totalDays.toLocaleString('th-TH')} วัน)</div><br />` +
+        `ระยะเวลาที่เลือก: <strong>${duration.toLocaleString('th-TH')} ${unitName}</strong> ` +
+        `(${formatDateTH(start)} ถึง ${formatDateTH(end)})<br />` +
+        `ดอกเบี้ยก่อนภาษี: <strong>${formatTHB(totalGross)} บาท</strong>${taxLine}<br />` +
+        `ดอกเบี้ยสุทธิ: <strong>${formatTHB(totalNet)} บาท</strong> | ` +
+        `ยอดรวมสุทธิ (เงินต้น + ดอกเบี้ยสุทธิ): <strong>${formatTHB(finalTotal)} บาท</strong>`;
+
+      const periods = buildPeriods(start, end, mode);
+      const maxRowsWarning = mode === 'day' && periods.length > 1000;
+      const rowsToRender = maxRowsWarning ? periods.slice(0, 1000) : periods;
+
+      let cumNet = 0;
+      let rowsHtml = '';
+
+      for (const p of rowsToRender) {
+        const pGross = dailyGross * p.days;
+        const pTax = pGross * (taxRatePct / 100);
+        const pNet = pGross - pTax;
+        cumNet += pNet;
+
+        rowsHtml += `
+          <tr>
+            <td>${p.label}</td>
+            <td>${p.days}</td>
+            <td>${formatTHB(pGross)}</td>
+            <td>${applyTax ? formatTHB(pTax) : '-'}</td>
+            <td>${formatTHB(pNet)}</td>
+            <td>${formatTHB(amount + cumNet)}</td>
+          </tr>
+        `;
+      }
+
+      if (maxRowsWarning) {
+        rowsHtml += `
+          <tr>
+            <td colspan="6" style="text-align:center;color:#475569;">
+              แสดง 1,000 วันแรกจากทั้งหมด ${periods.length.toLocaleString('th-TH')} วัน เพื่อไม่ให้หน้าเว็บค้าง (ยอดรวมด้านบนคำนวณครบแล้ว)
+            </td>
+          </tr>
+        `;
+      }
+
+      tbodyEl.innerHTML = rowsHtml;
+    }
+
+    function resetForm() {
+      document.getElementById('amount').value = '';
+      document.getElementById('rate').value = '';
+      document.getElementById('mode').value = 'day';
+      document.getElementById('startDate').value = '';
+      document.getElementById('duration').value = '';
+      document.getElementById('applyTax').checked = false;
+      document.getElementById('taxRate').value = '15';
+      syncUnitLabel();
+      toggleTaxInput();
+      document.getElementById('summary').className = 'summary';
+      document.getElementById('summary').textContent = 'กรอกข้อมูลแล้วกด “คำนวณ”';
+      document.getElementById('tbody').innerHTML = '';
+    }
+  </script>
+</body>
+</html>
